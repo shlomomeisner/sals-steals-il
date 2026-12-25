@@ -20,10 +20,11 @@ jobs:
       - run: pip install -q cryptography
       - env:
           LOCK: ${{ secrets.LOCK }}
+          STATSPASS: ${{ secrets.STATSPASS }}
         run: |
           mkdir data; git fetch -q --depth 1 origin data && git archive FETCH_HEAD | tar -x -C data || true
           python unlock.py key data/key.txt
           if [ -f bundle ]; then m=$(cat mode); python unlock.py "$m" "data/$m.bin"; fi
-          unset LOCK
+          unset LOCK STATSPASS
           cd data && git init -q -b data && git config user.name update && git config user.email update@users.noreply.github.com
           git add -A && git commit -qm Update && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" data
