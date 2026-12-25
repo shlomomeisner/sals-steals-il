@@ -45,5 +45,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sleep 1500
-          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=1" --jq '.workflow_runs[0].id')
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/run.yml/runs?per_page=1" --jq '.workflow_runs[0].id')
           if [ "$n" = "$GITHUB_RUN_ID" ]; then gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/run.yml/dispatches" -f ref=main; fi
