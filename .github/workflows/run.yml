@@ -1,30 +1,49 @@
 name: Update
 on:
   workflow_dispatch: {}
+  schedule:
+    - cron: "23 */3 * * *"
   push:
     branches: [main]
+    paths: [bundle, mode]
 permissions:
   contents: write
-concurrency:
-  group: update
-  cancel-in-progress: false
+  actions: write
 jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    concurrency:
+      group: update
+      cancel-in-progress: false
+    outputs:
+      mode: ${{ steps.r.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -q cryptography
-      - env:
+      - id: r
+        env:
           LOCK: ${{ secrets.LOCK }}
           STATSPASS: ${{ secrets.STATSPASS }}
         run: |
           mkdir data; git fetch -q --depth 1 origin data && git archive FETCH_HEAD | tar -x -C data || true
           python unlock.py key data/key.txt
-          if [ -f bundle ]; then m=$(cat mode); python unlock.py "$m" "data/$m.bin"; fi
+          m=$(cat mode); echo "mode=$m" >> "$GITHUB_OUTPUT"
+          if [ -f bundle ]; then python unlock.py "$m" "data/$m.bin"; fi
           unset LOCK STATSPASS
           cd data && git init -q -b data && git config user.name update && git config user.email update@users.noreply.github.com
           git add -A && git commit -qm Update && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" data
+  again:
+    needs: update
+    if: always() && needs.update.outputs.mode == 'scan'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 1500
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=1" --jq '.workflow_runs[0].id')
+          if [ "$n" = "$GITHUB_RUN_ID" ]; then gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/run.yml/dispatches" -f ref=main; fi
